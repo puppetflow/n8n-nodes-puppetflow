@@ -1,0 +1,58 @@
+{
+  "name": "n8n-nodes-puppetflow",
+  "version": "2026.7.1",
+  "description": "N8N community node for the Puppetflow browser automation platform",
+  "keywords": [
+    "n8n-community-node-package",
+    "puppetflow",
+    "browser-automation",
+    "rpa",
+    "web-scraping"
+  ],
+  "license": "MIT",
+  "homepage": "https://puppetflow.com",
+  "author": {
+    "name": "Puppetflow",
+    "email": "hello@puppetflow.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/puppetflow/n8n-nodes-puppetflow.git"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "main": "index.js",
+  "scripts": {
+    "build": "npx rimraf dist && tsc && gulp build:icons",
+    "dev": "tsc --watch",
+    "format": "prettier nodes credentials --write",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint nodes credentials package.json",
+    "lintfix": "ESLINT_USE_FLAT_CONFIG=false eslint nodes credentials package.json --fix",
+    "prepublishOnly": "npm run build && npm run lint"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/PuppetflowApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Puppetflow/Puppetflow.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "@typescript-eslint/parser": "~8.32.0",
+    "eslint": "^8.57.0",
+    "eslint-plugin-n8n-nodes-base": "^1.16.3",
+    "gulp": "^5.0.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

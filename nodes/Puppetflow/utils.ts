@@ -1,4 +1,5 @@
 import type { IExecuteFunctions, IHttpRequestOptions, INodeProperties } from 'n8n-workflow';
+import { appendQueryString, type QueryValue } from './queryString';
 
 const API_BASE = '/api/v1';
 
@@ -70,7 +71,7 @@ export async function puppetflowApiRequest(
 	method: 'GET' | 'POST' | 'PUT' | 'DELETE',
 	path: string,
 	body?: object,
-	qs?: Record<string, string | number>,
+	qs?: Record<string, QueryValue>,
 ): Promise<unknown> {
 	const credentials = await this.getCredentials('puppetflowApi') as {
 		instanceUrl?: string;
@@ -80,17 +81,7 @@ export async function puppetflowApiRequest(
 
 	let url = `${baseUrl}${API_BASE}${path}`;
 
-	if (qs) {
-		const parts: string[] = [];
-		for (const [key, value] of Object.entries(qs)) {
-			if (value !== undefined && value !== null && value !== '') {
-				parts.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
-			}
-		}
-		if (parts.length > 0) {
-			url += `?${parts.join('&')}`;
-		}
-	}
+	url = appendQueryString(url, qs);
 
 	const options: IHttpRequestOptions = {
 		method,
@@ -115,7 +106,7 @@ export async function puppetflowApiRequest(
 export async function puppetflowSearchRequest(
 	context: { helpers: any; getCredentials: (name: string) => Promise<any> },
 	path: string,
-	qs?: Record<string, string>,
+	qs?: Record<string, QueryValue>,
 ): Promise<any> {
 	const credentials = await context.getCredentials('puppetflowApi') as {
 		instanceUrl?: string;
@@ -124,17 +115,7 @@ export async function puppetflowSearchRequest(
 	const baseUrl = credentials?.instanceUrl?.replace(/\/$/, '');
 	let url = `${baseUrl}${API_BASE}${path}`;
 
-	if (qs) {
-		const parts: string[] = [];
-		for (const [key, value] of Object.entries(qs)) {
-			if (value !== undefined && value !== null && value !== '') {
-				parts.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`);
-			}
-		}
-		if (parts.length > 0) {
-			url += `?${parts.join('&')}`;
-		}
-	}
+	url = appendQueryString(url, qs);
 
 	const response = await context.helpers.httpRequestWithAuthentication.call(context, 'puppetflowApi', {
 		method: 'GET',

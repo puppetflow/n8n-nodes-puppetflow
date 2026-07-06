@@ -17,6 +17,12 @@ export const flowOperations: INodeProperties[] = [
 		},
 		options: [
 			{
+				name: 'Search',
+				value: 'search',
+				description: 'Search flows by name, type, or text',
+				action: 'Search flows',
+			},
+			{
 				name: 'Trigger',
 				value: 'trigger',
 				description: 'Trigger a flow and return immediately',
@@ -34,6 +40,65 @@ export const flowOperations: INodeProperties[] = [
 ];
 
 export const flowParameters: INodeProperties[] = [
+	{
+		displayName: 'Search Text',
+		name: 'flowSearch',
+		type: 'string',
+		default: '',
+		description: 'Search by flow name, classifier, description, or ULID',
+		displayOptions: {
+			show: {
+				resource: ['flow'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Name',
+		name: 'flowName',
+		type: 'string',
+		default: '',
+		description: 'Filter flows by name',
+		displayOptions: {
+			show: {
+				resource: ['flow'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Flow Type',
+		name: 'flowType',
+		type: 'options',
+		default: '',
+		options: [
+			{ name: 'All', value: '' },
+			{ name: 'Code', value: 'code' },
+			{ name: 'Nodal', value: 'nodal' },
+		],
+		displayOptions: {
+			show: {
+				resource: ['flow'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Limit',
+		name: 'limit',
+		type: 'number',
+		default: 50,
+		description: 'Max number of results to return',
+		typeOptions: {
+			minValue: 1,
+		},
+		displayOptions: {
+			show: {
+				resource: ['flow'],
+				operation: ['search'],
+			},
+		},
+	},
 	newResourceLocator({
 		displayName: 'Flow',
 		name: 'flowIdentifier',
@@ -121,6 +186,9 @@ export async function executeFlowOperation(
 	itemIndex: number,
 	operation: string,
 ): Promise<INodeExecutionData[]> {
+	if (operation === 'search') {
+		return searchFlowsOperation.call(this, itemIndex);
+	}
 	if (operation === 'trigger') {
 		return triggerFlow.call(this, itemIndex);
 	}
@@ -128,6 +196,29 @@ export async function executeFlowOperation(
 		return triggerFlowPoll.call(this, itemIndex);
 	}
 	throw new NodeOperationError(this.getNode(), `Unsupported operation: ${operation}`);
+}
+
+async function searchFlowsOperation(
+	this: IExecuteFunctions,
+	itemIndex: number,
+): Promise<INodeExecutionData[]> {
+	const search = this.getNodeParameter('flowSearch', itemIndex, '') as string;
+	const name = this.getNodeParameter('flowName', itemIndex, '') as string;
+	const flowType = this.getNodeParameter('flowType', itemIndex, '') as string;
+	const limit = this.getNodeParameter('limit', itemIndex, 50) as number;
+
+	const qs: Record<string, string | number> = { limit };
+	if (search) qs.search = search;
+	if (name) qs.name = name;
+	if (flowType) qs.flow_type = flowType;
+
+	const response = await puppetflowApiRequest.call(this, 'GET', '/flows/search', undefined, qs);
+	const flows = Array.isArray(response) ? response : [];
+
+	return flows.map((flow) => ({
+		json: flow as IDataObject,
+		pairedItem: itemIndex,
+	}));
 }
 
 function buildBody(ctx: IExecuteFunctions, itemIndex: number): object {

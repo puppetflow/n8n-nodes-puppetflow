@@ -38,6 +38,12 @@ export const runOperations: INodeProperties[] = [
 				description: 'Continue a run paused by human validation',
 				action: 'Resume run',
 			},
+			{
+				name: 'Search',
+				value: 'search',
+				description: 'Search runs with the same filters as the Runs page',
+				action: 'Search runs',
+			},
 		],
 		default: 'getMany',
 	},
@@ -49,7 +55,15 @@ export const runParameters: INodeProperties[] = [
 		name: 'flowIdentifier',
 		label: 'flow',
 		searchListMethod: 'searchFlows',
-		show: { resource: ['run'] },
+		show: { resource: ['run'], operation: ['get', 'getMany', 'getResult', 'resumeRun'] },
+	}),
+	newResourceLocator({
+		displayName: 'Flow',
+		name: 'searchFlowIdentifier',
+		label: 'flow',
+		searchListMethod: 'searchFlows',
+		required: false,
+		show: { resource: ['run'], operation: ['search'] },
 	}),
 	newResourceLocator({
 		displayName: 'Run',
@@ -66,16 +80,231 @@ export const runParameters: INodeProperties[] = [
 		description: 'Filter runs by status',
 		options: [
 			{ name: 'All', value: '' },
-			{ name: 'Completed', value: 'completed' },
-			{ name: 'Failed', value: 'failed' },
-			{ name: 'Killed', value: 'killed' },
+			{ name: 'Cancelled', value: 'cancelled' },
+			{ name: 'Error', value: 'error' },
 			{ name: 'Pending', value: 'pending' },
 			{ name: 'Running', value: 'running' },
+			{ name: 'Success', value: 'success' },
 		],
 		displayOptions: {
 			show: {
 				resource: ['run'],
 				operation: ['getMany'],
+			},
+		},
+	},
+	{
+		displayName: 'Search Text',
+		name: 'runSearch',
+		type: 'string',
+		default: '',
+		description: 'Search by run ID or flow name, classifier, or ULID',
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Statuses',
+		name: 'statuses',
+		type: 'multiOptions',
+		default: [],
+		options: [
+			{ name: 'Cancelled', value: 'cancelled' },
+			{ name: 'Error', value: 'error' },
+			{ name: 'Pending', value: 'pending' },
+			{ name: 'Running', value: 'running' },
+			{ name: 'Success', value: 'success' },
+		],
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Legend',
+		name: 'legend',
+		type: 'string',
+		default: '',
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Date From',
+		name: 'dateFrom',
+		type: 'dateTime',
+		default: '',
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Date To',
+		name: 'dateTo',
+		type: 'dateTime',
+		default: '',
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Duration Min (Seconds)',
+		name: 'durationMinSeconds',
+		type: 'number',
+		default: '',
+		typeOptions: {
+			minValue: 0,
+		},
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Duration Max (Seconds)',
+		name: 'durationMaxSeconds',
+		type: 'number',
+		default: '',
+		typeOptions: {
+			minValue: 0,
+		},
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Triggered By User ID',
+		name: 'triggeredBy',
+		type: 'number',
+		default: '',
+		typeOptions: {
+			minValue: 1,
+		},
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Meta Presence',
+		name: 'metaPresence',
+		type: 'options',
+		default: '',
+		options: [
+			{ name: 'Any', value: 'any' },
+			{ name: 'No Filter', value: '' },
+			{ name: 'None', value: 'none' },
+		],
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Meta Predicate',
+		name: 'metaPredicate',
+		type: 'options',
+		default: 'and',
+		options: [
+			{ name: 'All Conditions', value: 'and' },
+			{ name: 'Any Condition', value: 'or' },
+		],
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Meta Filters',
+		name: 'metaFilters',
+		type: 'fixedCollection',
+		default: {},
+		typeOptions: {
+			multipleValues: true,
+		},
+		options: [
+			{
+				name: 'filters',
+				displayName: 'Filter',
+				values: [
+					{
+						displayName: 'Key',
+						name: 'key',
+						type: 'string',
+						default: '',
+					},
+					{
+						displayName: 'Operator',
+						name: 'operator',
+						type: 'options',
+						default: 'contains',
+						options: [
+							{ name: 'Contains', value: 'contains' },
+							{ name: 'Ends With', value: 'ends_with' },
+							{ name: 'Equals', value: 'equals' },
+							{ name: 'Exists', value: 'exists' },
+							{ name: 'Greater Than', value: 'gt' },
+							{ name: 'Greater Than or Equal', value: 'gte' },
+							{ name: 'Less Than', value: 'lt' },
+							{ name: 'Less Than or Equal', value: 'lte' },
+							{ name: 'Not Equals', value: 'not_equals' },
+							{ name: 'Starts With', value: 'starts_with' },
+						],
+					},
+					{
+						displayName: 'Value',
+						name: 'value',
+						type: 'string',
+						default: '',
+					},
+				],
+			},
+		],
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Limit',
+		name: 'searchLimit',
+		type: 'number',
+		default: 50,
+		typeOptions: {
+			minValue: 1,
+			maxValue: 5000,
+		},
+		displayOptions: {
+			show: {
+				resource: ['run'],
+				operation: ['search'],
 			},
 		},
 	},
@@ -160,6 +389,8 @@ export async function executeRunOperation(
 	operation: string,
 ): Promise<INodeExecutionData[]> {
 	switch (operation) {
+		case 'search':
+			return searchRunsOperation.call(this, itemIndex);
 		case 'get':
 			return getRun.call(this, itemIndex);
 		case 'getMany':
@@ -171,6 +402,67 @@ export async function executeRunOperation(
 		default:
 			throw new NodeOperationError(this.getNode(), `Unsupported operation: ${operation}`);
 	}
+}
+
+async function searchRunsOperation(
+	this: IExecuteFunctions,
+	itemIndex: number,
+): Promise<INodeExecutionData[]> {
+	let flowIdentifier = '';
+	try {
+		flowIdentifier = getResourceId(this.getNodeParameter('searchFlowIdentifier', itemIndex, ''));
+	} catch {
+		flowIdentifier = '';
+	}
+	const search = this.getNodeParameter('runSearch', itemIndex, '') as string;
+	const statuses = this.getNodeParameter('statuses', itemIndex, []) as string[];
+	const legend = this.getNodeParameter('legend', itemIndex, '') as string;
+	const dateFrom = this.getNodeParameter('dateFrom', itemIndex, '') as string;
+	const dateTo = this.getNodeParameter('dateTo', itemIndex, '') as string;
+	const durationMinSeconds = this.getNodeParameter('durationMinSeconds', itemIndex, '') as number | string;
+	const durationMaxSeconds = this.getNodeParameter('durationMaxSeconds', itemIndex, '') as number | string;
+	const triggeredBy = this.getNodeParameter('triggeredBy', itemIndex, '') as number | string;
+	const metaPresence = this.getNodeParameter('metaPresence', itemIndex, '') as string;
+	const metaPredicate = this.getNodeParameter('metaPredicate', itemIndex, 'and') as string;
+	const metaFiltersRaw = this.getNodeParameter('metaFilters', itemIndex, {}) as {
+		filters?: Array<{ key?: string; operator?: string; value?: string }>;
+	};
+	const limit = this.getNodeParameter('searchLimit', itemIndex, 50) as number;
+
+	const qs: Record<string, any> = { per_page: limit };
+	if (flowIdentifier) qs.flow_identifier = flowIdentifier;
+	if (search) qs.flow_search = search;
+	if (statuses.length > 0) qs.statuses = statuses;
+	if (legend) qs.legend = legend;
+	if (dateFrom) qs.date_from = dateFrom;
+	if (dateTo) qs.date_to = dateTo;
+	if (durationMinSeconds !== '') qs.duration_min_ms = Math.round(Number(durationMinSeconds) * 1000);
+	if (durationMaxSeconds !== '') qs.duration_max_ms = Math.round(Number(durationMaxSeconds) * 1000);
+	if (triggeredBy !== '') qs.triggered_by = triggeredBy;
+	if (metaPresence) qs.meta_presence = metaPresence;
+	if (metaPredicate) qs.meta_predicate = metaPredicate;
+
+	const metaFilters = (metaFiltersRaw.filters ?? [])
+		.filter((filter) => filter.key)
+		.map((filter) => ({
+			key: filter.key,
+			operator: filter.operator || 'contains',
+			value: filter.value || '',
+		}));
+
+	if (metaFilters.length > 0) {
+		qs.meta_filters = metaFilters;
+	}
+
+	const response = await puppetflowApiRequest.call(this, 'GET', '/runs/search', undefined, qs) as {
+		data?: IDataObject[];
+	};
+	const runs = Array.isArray(response.data) ? response.data : [];
+
+	return runs.map((run) => ({
+		json: run,
+		pairedItem: itemIndex,
+	}));
 }
 
 async function getRun(

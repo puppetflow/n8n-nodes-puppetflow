@@ -50,6 +50,8 @@ export const artifactParameters: INodeProperties[] = [
 		name: 'runId',
 		label: 'run',
 		searchListMethod: 'searchRuns',
+		manualDisplayName: 'By Run ID',
+		manualPlaceholder: 'e.g. 12345',
 		show: { resource: ['artifact'] },
 	}),
 	{
@@ -121,14 +123,14 @@ async function listArtifacts(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const runId = getResourceId(this.getNodeParameter('runId', itemIndex, ''));
 	const artifactType = this.getNodeParameter('artifactType', itemIndex, 'screenshots') as string;
 
 	const response = await puppetflowApiRequest.call(
 		this,
 		'GET',
-		`/flows/${encodeURIComponent(identifier)}/runs/${runId}/artifacts/${artifactType}`,
+		`/flows/${encodeURIComponent(flowId)}/runs/${runId}/artifacts/${artifactType}`,
 	);
 
 	if (Array.isArray(response)) {
@@ -145,13 +147,13 @@ async function downloadRecording(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const runId = getResourceId(this.getNodeParameter('runId', itemIndex, ''));
 	const binaryProperty = this.getNodeParameter('binaryProperty', itemIndex, 'data') as string;
 
 	const response = await puppetflowApiRequestBinary.call(
 		this,
-		`/flows/${encodeURIComponent(identifier)}/runs/${runId}/recording`,
+		`/flows/${encodeURIComponent(flowId)}/runs/${runId}/recording`,
 	);
 
 	const binaryData = await this.helpers.prepareBinaryData(
@@ -171,7 +173,7 @@ async function downloadArtifact(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const runId = getResourceId(this.getNodeParameter('runId', itemIndex, ''));
 	const artifactType = this.getNodeParameter('artifactType', itemIndex, 'screenshots') as string;
 	const filename = this.getNodeParameter('filename', itemIndex, '') as string;
@@ -179,7 +181,7 @@ async function downloadArtifact(
 
 	const response = await puppetflowApiRequestBinary.call(
 		this,
-		`/flows/${encodeURIComponent(identifier)}/runs/${runId}/artifacts/${artifactType}/${encodeURIComponent(filename)}`,
+		`/flows/${encodeURIComponent(flowId)}/runs/${runId}/artifacts/${artifactType}/${encodeURIComponent(filename)}`,
 	);
 
 	const contentType = response.headers?.['content-type'] || 'application/octet-stream';

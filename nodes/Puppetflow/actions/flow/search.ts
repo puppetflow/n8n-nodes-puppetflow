@@ -1,4 +1,9 @@
-import type { ILoadOptionsFunctions, INodeListSearchResult, ResourceMapperFields, FieldType } from 'n8n-workflow';
+import type {
+	ILoadOptionsFunctions,
+	INodeListSearchResult,
+	ResourceMapperFields,
+	FieldType,
+} from 'n8n-workflow';
 import { puppetflowSearchRequest } from '../../utils';
 import { getResourceId } from '../../utils';
 
@@ -19,8 +24,8 @@ export async function searchFlows(
 
 	const results = items.map((flow: any) => ({
 		name: flow.name || `Flow ${flow.id}`,
-		value: flow.ulid || String(flow.id),
-		description: flow.classifier ? `${flow.classifier} (ID: ${flow.id})` : `ID: ${flow.id}`,
+		value: flow.id,
+		description: flow.id,
 	}));
 
 	return {
@@ -34,6 +39,23 @@ function inferFieldType(value: unknown): FieldType {
 	if (Array.isArray(value)) return 'array';
 	if (typeof value === 'object' && value !== null) return 'object';
 	return 'string';
+}
+
+function inputDefinitionFieldType(type: unknown, value: unknown): FieldType {
+	if (type === 'number') return 'number';
+	if (type === 'boolean') return 'boolean';
+	if (type === 'array') return 'array';
+	if (type === 'object') return 'object';
+	if (type === 'null') return 'string';
+	return inferFieldType(value);
+}
+
+function inputDefinitionLabel(name: string, type: unknown): string {
+	if (type === 'channel') return `${name} (Channel ID)`;
+	if (type === 'mailbox-watcher') return `${name} (Mailbox Watcher ID)`;
+	if (type === 'ai-model') return `${name} (AI Model ID)`;
+	if (type === 'null') return `${name} (Null)`;
+	return name;
 }
 
 export async function getFlowInputFields(
@@ -59,11 +81,27 @@ export async function getFlowInputFields(
 	}
 
 	const defaultInputs = flow?.default_inputs;
-	if (!defaultInputs || typeof defaultInputs !== 'object' || Array.isArray(defaultInputs)) {
+	const inputDefinitions = Array.isArray(flow?.input_definitions) ? flow.input_definitions : [];
+	if (
+		inputDefinitions.length === 0
+		&& (!defaultInputs || typeof defaultInputs !== 'object' || Array.isArray(defaultInputs))
+	) {
 		return { fields: [], emptyFieldsNotice: 'This flow has no default inputs defined.' };
 	}
 
-	const fields = Object.entries(defaultInputs).map(([key, value]) => ({
+	const fields = inputDefinitions.length > 0
+		? inputDefinitions
+			.filter((definition: any) => typeof definition?.name === 'string')
+			.map((definition: any) => ({
+				id: definition.name,
+				displayName: inputDefinitionLabel(definition.name, definition.type),
+				required: false,
+				defaultMatch: false,
+				canBeUsedToMatch: false,
+				display: true,
+				type: inputDefinitionFieldType(definition.type, definition.default),
+			}))
+		: Object.entries(defaultInputs).map(([key, value]) => ({
 		id: key,
 		displayName: key,
 		required: false,
@@ -71,7 +109,7 @@ export async function getFlowInputFields(
 		canBeUsedToMatch: false,
 		display: true,
 		type: inferFieldType(value),
-	}));
+		}));
 
 	return { fields };
 }

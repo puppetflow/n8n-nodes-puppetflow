@@ -48,7 +48,7 @@ This node is compatible with n8n version 1.0.0 and above.
 
 ## Usage
 
-1. **Trigger a flow**: Start a browser automation flow by its ID, ULID, or classifier. Optionally pass JSON input data.
+1. **Trigger a flow**: Start a browser automation flow by its ID. Optionally pass JSON input data.
 2. **Monitor runs**: List all runs for a flow (filter by status), get details of a specific run, or fetch the output of a completed run.
 3. **Download artifacts**: Retrieve screenshots, downloaded files, or session recordings from completed runs.
 

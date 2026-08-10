@@ -1,4 +1,9 @@
-import type { IExecuteFunctions, INodeExecutionData, INodeProperties, IDataObject } from 'n8n-workflow';
+import type {
+	IExecuteFunctions,
+	INodeExecutionData,
+	INodeProperties,
+	IDataObject,
+} from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { puppetflowApiRequest, newResourceLocator, getResourceId } from '../../utils';
 
@@ -70,6 +75,8 @@ export const runParameters: INodeProperties[] = [
 		name: 'runId',
 		label: 'run',
 		searchListMethod: 'searchRuns',
+		manualDisplayName: 'By Run ID',
+		manualPlaceholder: 'e.g. 12345',
 		show: { resource: ['run'], operation: ['get', 'getResult', 'resumeRun'] },
 	}),
 	{
@@ -98,7 +105,7 @@ export const runParameters: INodeProperties[] = [
 		name: 'runSearch',
 		type: 'string',
 		default: '',
-		description: 'Search by run ID or flow name, classifier, or ULID',
+		description: 'Search by run ID or flow name',
 		displayOptions: {
 			show: {
 				resource: ['run'],
@@ -192,13 +199,12 @@ export const runParameters: INodeProperties[] = [
 		},
 	},
 	{
-		displayName: 'Triggered By User ID',
+		displayName: 'Triggered By (User ID)',
 		name: 'triggeredBy',
-		type: 'number',
+		type: 'string',
 		default: '',
-		typeOptions: {
-			minValue: 1,
-		},
+		placeholder: 'e.g. user_k8Zt3xQ9mA2f',
+		description: 'Filter runs by the ID of the user who triggered them',
 		displayOptions: {
 			show: {
 				resource: ['run'],
@@ -297,9 +303,10 @@ export const runParameters: INodeProperties[] = [
 		name: 'searchLimit',
 		type: 'number',
 		default: 50,
+		description: 'Max number of results to return (the API caps at 100 per page)',
 		typeOptions: {
 			minValue: 1,
-			maxValue: 5000,
+			maxValue: 100,
 		},
 		displayOptions: {
 			show: {
@@ -368,15 +375,17 @@ export const runParameters: INodeProperties[] = [
 		},
 	},
 	{
-		displayName: 'Show Secrets',
-		name: 'secrets',
-		type: 'boolean',
-		default: false,
-		description: 'Whether to show secret values in plain text instead of masking them',
+		displayName: 'Wait ID',
+		name: 'waitId',
+		type: 'string',
+		default: '',
+		placeholder: 'Leave empty to auto-detect',
+		description:
+			'UUID of the pending human validation. When empty, it is read from the run details automatically.',
 		displayOptions: {
 			show: {
 				resource: ['run'],
-				operation: ['get', 'getMany', 'getResult'],
+				operation: ['resumeRun'],
 			},
 		},
 	},
@@ -408,20 +417,28 @@ async function searchRunsOperation(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	let flowIdentifier = '';
+	let flowId = '';
 	try {
-		flowIdentifier = getResourceId(this.getNodeParameter('searchFlowIdentifier', itemIndex, ''));
+		flowId = getResourceId(this.getNodeParameter('searchFlowIdentifier', itemIndex, ''));
 	} catch {
-		flowIdentifier = '';
+		flowId = '';
 	}
 	const search = this.getNodeParameter('runSearch', itemIndex, '') as string;
 	const statuses = this.getNodeParameter('statuses', itemIndex, []) as string[];
 	const legend = this.getNodeParameter('legend', itemIndex, '') as string;
 	const dateFrom = this.getNodeParameter('dateFrom', itemIndex, '') as string;
 	const dateTo = this.getNodeParameter('dateTo', itemIndex, '') as string;
-	const durationMinSeconds = this.getNodeParameter('durationMinSeconds', itemIndex, '') as number | string;
-	const durationMaxSeconds = this.getNodeParameter('durationMaxSeconds', itemIndex, '') as number | string;
-	const triggeredBy = this.getNodeParameter('triggeredBy', itemIndex, '') as number | string;
+	const durationMinSeconds = this.getNodeParameter('durationMinSeconds', itemIndex, '') as
+		| number
+		| string;
+	const durationMaxSeconds = this.getNodeParameter('durationMaxSeconds', itemIndex, '') as
+		| number
+		| string;
+	const triggeredByUserId = this.getNodeParameter(
+		'triggeredBy',
+		itemIndex,
+		'',
+	) as string;
 	const metaPresence = this.getNodeParameter('metaPresence', itemIndex, '') as string;
 	const metaPredicate = this.getNodeParameter('metaPredicate', itemIndex, 'and') as string;
 	const metaFiltersRaw = this.getNodeParameter('metaFilters', itemIndex, {}) as {
@@ -430,7 +447,7 @@ async function searchRunsOperation(
 	const limit = this.getNodeParameter('searchLimit', itemIndex, 50) as number;
 
 	const qs: Record<string, any> = { per_page: limit };
-	if (flowIdentifier) qs.flow_identifier = flowIdentifier;
+	if (flowId) qs.flow_id = flowId;
 	if (search) qs.flow_search = search;
 	if (statuses.length > 0) qs.statuses = statuses;
 	if (legend) qs.legend = legend;
@@ -438,7 +455,7 @@ async function searchRunsOperation(
 	if (dateTo) qs.date_to = dateTo;
 	if (durationMinSeconds !== '') qs.duration_min_ms = Math.round(Number(durationMinSeconds) * 1000);
 	if (durationMaxSeconds !== '') qs.duration_max_ms = Math.round(Number(durationMaxSeconds) * 1000);
-	if (triggeredBy !== '') qs.triggered_by = triggeredBy;
+	if (triggeredByUserId) qs.triggered_by = triggeredByUserId;
 	if (metaPresence) qs.meta_presence = metaPresence;
 	if (metaPredicate) qs.meta_predicate = metaPredicate;
 
@@ -454,7 +471,13 @@ async function searchRunsOperation(
 		qs.meta_filters = metaFilters;
 	}
 
-	const response = await puppetflowApiRequest.call(this, 'GET', '/runs/search', undefined, qs) as {
+	const response = (await puppetflowApiRequest.call(
+		this,
+		'GET',
+		'/runs/search',
+		undefined,
+		qs,
+	)) as {
 		data?: IDataObject[];
 	};
 	const runs = Array.isArray(response.data) ? response.data : [];
@@ -465,25 +488,20 @@ async function searchRunsOperation(
 	}));
 }
 
-async function getRun(
-	this: IExecuteFunctions,
-	itemIndex: number,
-): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+async function getRun(this: IExecuteFunctions, itemIndex: number): Promise<INodeExecutionData[]> {
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const runId = getResourceId(this.getNodeParameter('runId', itemIndex, ''));
 	const logs = this.getNodeParameter('logs', itemIndex, false) as boolean;
 	const code = this.getNodeParameter('code', itemIndex, false) as boolean;
-	const secrets = this.getNodeParameter('secrets', itemIndex, false) as boolean;
 
 	const qs: Record<string, string | number> = {};
 	if (logs) qs.logs = 1;
 	if (code) qs.code = 1;
-	if (secrets) qs.secrets = 1;
 
 	const response = await puppetflowApiRequest.call(
 		this,
 		'GET',
-		`/flows/${encodeURIComponent(identifier)}/runs/${runId}`,
+		`/flows/${encodeURIComponent(flowId)}/runs/${runId}`,
 		undefined,
 		qs,
 	);
@@ -495,13 +513,32 @@ async function resumeRun(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const runId = getResourceId(this.getNodeParameter('runId', itemIndex, ''));
+	let waitId = (this.getNodeParameter('waitId', itemIndex, '') as string).trim();
+
+	if (!waitId) {
+		const run = (await puppetflowApiRequest.call(
+			this,
+			'GET',
+			`/flows/${encodeURIComponent(flowId)}/runs/${runId}`,
+		)) as { human_validation_wait_id?: string | null };
+
+		if (!run.human_validation_wait_id) {
+			throw new NodeOperationError(
+				this.getNode(),
+				`Run ${runId} is not waiting for human validation`,
+				{ itemIndex },
+			);
+		}
+		waitId = run.human_validation_wait_id;
+	}
 
 	const response = await puppetflowApiRequest.call(
 		this,
 		'POST',
-		`/flows/${encodeURIComponent(identifier)}/runs/${runId}/continue`,
+		`/flows/${encodeURIComponent(flowId)}/runs/${runId}/continue`,
+		{ wait_id: waitId },
 	);
 
 	return [{ json: response as IDataObject, pairedItem: itemIndex }];
@@ -511,13 +548,12 @@ async function getManyRuns(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const status = this.getNodeParameter('status', itemIndex, '') as string;
 	const perPage = this.getNodeParameter('perPage', itemIndex, 20) as number;
 	const page = this.getNodeParameter('page', itemIndex, 1) as number;
 	const logs = this.getNodeParameter('logs', itemIndex, false) as boolean;
 	const code = this.getNodeParameter('code', itemIndex, false) as boolean;
-	const secrets = this.getNodeParameter('secrets', itemIndex, false) as boolean;
 
 	const qs: Record<string, string | number> = {
 		per_page: perPage,
@@ -527,12 +563,11 @@ async function getManyRuns(
 	if (status) qs.status = status;
 	if (logs) qs.logs = 1;
 	if (code) qs.code = 1;
-	if (secrets) qs.secrets = 1;
 
 	const response = await puppetflowApiRequest.call(
 		this,
 		'GET',
-		`/flows/${encodeURIComponent(identifier)}/runs`,
+		`/flows/${encodeURIComponent(flowId)}/runs`,
 		undefined,
 		qs,
 	);
@@ -544,19 +579,13 @@ async function getRunResult(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const runId = getResourceId(this.getNodeParameter('runId', itemIndex, ''));
-	const secrets = this.getNodeParameter('secrets', itemIndex, false) as boolean;
-
-	const qs: Record<string, string | number> = {};
-	if (secrets) qs.secrets = 1;
 
 	const response = await puppetflowApiRequest.call(
 		this,
 		'GET',
-		`/flows/${encodeURIComponent(identifier)}/runs/${runId}/result`,
-		undefined,
-		qs,
+		`/flows/${encodeURIComponent(flowId)}/runs/${runId}/result`,
 	);
 
 	return [{ json: response as IDataObject, pairedItem: itemIndex }];

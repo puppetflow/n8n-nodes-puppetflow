@@ -45,7 +45,7 @@ export const flowParameters: INodeProperties[] = [
 		name: 'flowSearch',
 		type: 'string',
 		default: '',
-		description: 'Search by flow name, classifier, description, or ULID',
+		description: 'Search by flow name, description, or ID',
 		displayOptions: {
 			show: {
 				resource: ['flow'],
@@ -230,7 +230,7 @@ function buildBody(ctx: IExecuteFunctions, itemIndex: number): object {
 		const mapped = ctx.getNodeParameter('flowInputFields', itemIndex, {}) as Partial<ResourceMapperValue>;
 		if (mapped?.value && typeof mapped.value === 'object') {
 			for (const [k, v] of Object.entries(mapped.value)) {
-				if (v !== null && v !== undefined && v !== '') {
+				if (v !== undefined && v !== '') {
 					mappedValues[k] = v;
 				}
 			}
@@ -265,13 +265,13 @@ async function triggerFlow(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const body = buildBody(this, itemIndex);
 
 	const response = await puppetflowApiRequest.call(
 		this,
 		'POST',
-		`/flows/${encodeURIComponent(identifier)}/trigger`,
+		`/flows/${encodeURIComponent(flowId)}/trigger`,
 		body,
 	);
 
@@ -282,18 +282,18 @@ async function triggerFlowPoll(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData[]> {
-	const identifier = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
+	const flowId = getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, ''));
 	const pollInterval = this.getNodeParameter('pollInterval', itemIndex, 5) as number;
 	const body = buildBody(this, itemIndex);
 
 	const triggerResponse = await puppetflowApiRequest.call(
 		this,
 		'POST',
-		`/flows/${encodeURIComponent(identifier)}/trigger`,
+		`/flows/${encodeURIComponent(flowId)}/trigger`,
 		body,
 	) as { run_id: number };
 
-	const basePath = `/flows/${encodeURIComponent(identifier)}/runs/${triggerResponse.run_id}`;
+	const basePath = `/flows/${encodeURIComponent(flowId)}/runs/${triggerResponse.run_id}`;
 
 	while (true) {
 		await sleep(pollInterval * 1000);

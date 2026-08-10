@@ -22,13 +22,15 @@ interface ResourceLocatorOptions {
 	label?: string;
 	searchListMethod: string;
 	placeholder?: string;
+	manualDisplayName?: string;
+	manualPlaceholder?: string;
 	show?: Record<string, string[]>;
 	hide?: Record<string, string[]>;
 	required?: boolean;
 }
 
 export function newResourceLocator({
-	displayName, name, label, searchListMethod, placeholder, show, hide, required = true,
+	displayName, name, label, searchListMethod, placeholder, manualDisplayName, manualPlaceholder, show, hide, required = true,
 }: ResourceLocatorOptions): INodeProperties {
 	const properties: INodeProperties = {
 		displayName,
@@ -48,10 +50,10 @@ export function newResourceLocator({
 				},
 			},
 			{
-				displayName: 'By ID / ULID / Classifier',
+				displayName: manualDisplayName || 'By ID',
 				name: 'id',
 				type: 'string',
-				placeholder: 'e.g. 42, 01HXYZ..., my-flow-slug',
+				placeholder: manualPlaceholder || 'e.g. flow_k8Zt3xQ9mA2f',
 			},
 		],
 	};
@@ -89,6 +91,7 @@ export async function puppetflowApiRequest(
 		json: true,
 		headers: {
 			'Content-Type': 'application/json',
+			'Accept': 'application/json',
 		},
 	};
 
@@ -121,6 +124,9 @@ export async function puppetflowSearchRequest(
 		method: 'GET',
 		url,
 		json: true,
+		headers: {
+			'Accept': 'application/json',
+		},
 	});
 
 	return response;

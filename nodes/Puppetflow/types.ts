@@ -1,14 +1,13 @@
 export interface TriggerResponse {
 	run_id: number;
-	flow_ulid: string;
-	classifier: string | null;
+	flow_id: string;
 	status: string;
 }
 
 export interface Run {
 	id: number;
-	flow_id: number;
-	status: 'pending' | 'running' | 'completed' | 'failed' | 'killed';
+	flow_id: string;
+	status: 'pending' | 'running' | 'success' | 'error' | 'cancelled';
 	output: Record<string, unknown> | null;
 	error_message: string | null;
 	duration_ms: number | null;

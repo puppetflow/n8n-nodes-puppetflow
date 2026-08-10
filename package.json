@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-puppetflow",
-  "version": "2026.7.1",
+  "version": "2026.8.0",
   "description": "N8N community node for the Puppetflow browser automation platform",
   "keywords": [
     "n8n-community-node-package",

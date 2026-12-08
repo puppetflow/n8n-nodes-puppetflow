@@ -1,6 +1,6 @@
 import type { IExecuteFunctions, INodeExecutionData, INodeProperties, IDataObject, ResourceMapperValue } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { puppetflowApiRequest, newResourceLocator, getResourceId } from '../../utils';
+import { puppetflowApiRequest, newResourceLocator, getResourceId, toItems } from '../../utils';
 
 const TERMINAL_STATUSES = ['success', 'error', 'cancelled'];
 
@@ -16,6 +16,36 @@ export const flowOperations: INodeProperties[] = [
 			},
 		},
 		options: [
+			{
+				name: 'Get',
+				value: 'get',
+				description: 'Get a flow with its code, graph and inputs',
+				action: 'Get a flow',
+			},
+			{
+				name: 'Get Folders',
+				value: 'getFolders',
+				description: 'List the flow folders',
+				action: 'Get flow folders',
+			},
+			{
+				name: 'Get Version',
+				value: 'getVersion',
+				description: 'Get a published version with its code',
+				action: 'Get a flow version',
+			},
+			{
+				name: 'Get Versions',
+				value: 'getVersions',
+				description: 'List the published versions of a flow',
+				action: 'Get flow versions',
+			},
+			{
+				name: 'Restore Version',
+				value: 'restoreVersion',
+				description: 'Restore a published version as the current draft',
+				action: 'Restore a flow version',
+			},
 			{
 				name: 'Search',
 				value: 'search',
@@ -104,8 +134,49 @@ export const flowParameters: INodeProperties[] = [
 		name: 'flowIdentifier',
 		label: 'flow',
 		searchListMethod: 'searchFlows',
-		show: { resource: ['flow'], operation: ['trigger', 'triggerPoll'] },
+		show: { resource: ['flow'], operation: ['trigger', 'triggerPoll', 'get', 'getVersions', 'getVersion', 'restoreVersion'] },
 	}),
+	{
+		displayName: 'Version',
+		name: 'versionNumber',
+		type: 'number',
+		required: true,
+		default: 1,
+		typeOptions: { minValue: 1 },
+		description: 'Published version number',
+		displayOptions: {
+			show: {
+				resource: ['flow'],
+				operation: ['getVersion', 'restoreVersion'],
+			},
+		},
+	},
+	{
+		displayName: 'Expected Content Updated At',
+		name: 'contentUpdatedAt',
+		type: 'string',
+		default: '',
+		description: 'The content_updated_at of the flow you expect to overwrite. The restore is refused when the flow changed since. Leave empty to use the current value.',
+		displayOptions: {
+			show: {
+				resource: ['flow'],
+				operation: ['restoreVersion'],
+			},
+		},
+	},
+	{
+		displayName: 'Search Text',
+		name: 'folderSearch',
+		type: 'string',
+		default: '',
+		description: 'Filter folders by name',
+		displayOptions: {
+			show: {
+				resource: ['flow'],
+				operation: ['getFolders'],
+			},
+		},
+	},
 	{
 		displayName: 'Pass Input Item as Data',
 		name: 'passInputItem',
@@ -194,6 +265,31 @@ export async function executeFlowOperation(
 	}
 	if (operation === 'triggerPoll') {
 		return triggerFlowPoll.call(this, itemIndex);
+	}
+	if (operation === 'getFolders') {
+		const search = this.getNodeParameter('folderSearch', itemIndex, '') as string;
+		return toItems(await puppetflowApiRequest.call(this, 'GET', '/folders', undefined, { search }), itemIndex);
+	}
+
+	const flowPath = `/flows/${encodeURIComponent(getResourceId(this.getNodeParameter('flowIdentifier', itemIndex, '')))}`;
+	const versionPath = () => `${flowPath}/versions/${this.getNodeParameter('versionNumber', itemIndex) as number}`;
+
+	switch (operation) {
+		case 'get':
+			return toItems(await puppetflowApiRequest.call(this, 'GET', flowPath), itemIndex);
+		case 'getVersions':
+			return toItems(await puppetflowApiRequest.call(this, 'GET', `${flowPath}/versions`), itemIndex);
+		case 'getVersion':
+			return toItems(await puppetflowApiRequest.call(this, 'GET', versionPath()), itemIndex);
+		case 'restoreVersion': {
+			let contentUpdatedAt = (this.getNodeParameter('contentUpdatedAt', itemIndex, '') as string).trim();
+			if (!contentUpdatedAt) {
+				const versions = await puppetflowApiRequest.call(this, 'GET', `${flowPath}/versions`) as { content_updated_at?: string };
+				contentUpdatedAt = versions.content_updated_at ?? '';
+			}
+			const body = { content_updated_at: contentUpdatedAt };
+			return toItems(await puppetflowApiRequest.call(this, 'POST', `${versionPath()}/restore`, body), itemIndex);
+		}
 	}
 	throw new NodeOperationError(this.getNode(), `Unsupported operation: ${operation}`);
 }

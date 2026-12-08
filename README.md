@@ -22,7 +22,9 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 ## Operations
 
 > Flow
-- Trigger a flow (with optional JSON input)
+- Trigger a flow (with optional JSON input), optionally polling until it completes
+- Search flows, get a flow, list flow folders
+- List, get and restore published versions
 
 > Run
 - List runs (paginated, with status filter)
@@ -33,6 +35,22 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 - List artifacts (screenshots or downloads)
 - Download a specific artifact file
 - Download session recording (video/mp4)
+
+> Data Table
+- Create, get, list, update and delete tables
+- Export the rows as a CSV, JSON or XML file, optionally filtered or limited to row IDs
+- Manage columns (create, rename, move, reorder, delete)
+- Read, insert (one per item or in bulk), update, upsert and delete rows with filters
+
+> Media
+- Upload binary files, download them, read or replace text content
+- List, update and delete media, manage media folders
+
+> Workspace, Member, Team, User
+- List, get, create or update workspaces (by lookup key)
+- Add, update, remove members and set their teams
+- Create, rename teams and manage their members
+- List, create and update users, issue login links
 
 ## Credentials
 
